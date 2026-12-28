@@ -37,7 +37,7 @@ const EX = {
   'front-raise':    { name: 'Front raise', kit: 'Cable, low handle', sets: 3, reps: 10, side: true, start: 5, part: .027, step: 2.5, cue: 'Lift to shoulder height, no higher.' },
   'bicycle':        { name: 'Bicycle crunch', kit: 'Mat', sets: 3, reps: 10, side: true, rest: 45, stack: true, cue: 'Slow. Bring elbow and opposite knee together.' },
   'decline-crunch': { name: 'Decline crunch', kit: 'Decline bench', sets: 3, reps: 12, rest: 45, cue: 'Curl up, then lower slowly.' },
-  'leg-extension':  { name: 'Leg extension', kit: 'Mat', sets: 2, reps: 10, side: true, rest: 30, stack: true, art: true, cue: 'Press your lower back into the mat. Reach one leg out long, then switch.' },
+  'leg-extension':  { name: 'Leg extension', kit: 'Mat', sets: 2, reps: 10, side: true, rest: 30, stack: true, cue: 'Press your lower back into the mat. Reach one leg out long, then switch.' },
 };
 
 // Floor work after the machines, every day.
@@ -47,7 +47,7 @@ const FLOOR = [['crunch', 'hip-raise'], ['leg-extension', 'leg-raise']];
 const STRETCH = {
   'knee-chest':  { name: 'Knee to chest', part: 'Lower back', side: true, hold: 20, cue: 'Hug one knee in. Keep the other leg long.' },
   'childs-pose': { name: 'Child’s pose', part: 'Back', hold: 30, cue: 'Knees wide, hips back, arms long. Breathe into your back.' },
-  'cat-cow':     { name: 'Cat and cow', part: 'Back', hold: 40, cue: 'Breathe out and round up. Breathe in and let your belly drop.' },
+  'cat-cow':     { name: 'Cat and cow', two: true, part: 'Back', hold: 40, cue: 'Breathe out and round up. Breathe in and let your belly drop.' },
   'twist':       { name: 'Lying twist', part: 'Back', side: true, hold: 20, cue: 'Drop both knees to one side. Keep both shoulders on the mat.' },
   'hamstring':   { name: 'Hamstring stretch', part: 'Back of leg', side: true, hold: 20, cue: 'One leg out, one tucked in. Lean from your hips, only as far as is easy.' },
   'hip-flexor':  { name: 'Kneeling lunge', part: 'Front of hip', side: true, hold: 20, cue: 'Tuck your hips under and ease forward.' },
@@ -105,3 +105,10 @@ function firstWeight(e, you) {
   const step = e.step || 5;
   return Math.max(step, Math.floor(size * e.part * LEVELS[you.level][1] / step) * step);
 }
+
+// Every picture is a drawing in img/ with the working muscle in red. Ids listed here also have
+// a photo of a person doing it, in img/photo/, and get a button to switch between the two.
+const PHOTOS = [];
+const frames = id => (EX[id] ? EX[id].hold : id === 'run' || !STRETCH[id].two) ? ['a'] : ['a', 'b'];
+const PICTURES = [...Object.keys(EX), ...Object.keys(STRETCH), 'run'].flatMap(id => frames(id).flatMap(f =>
+  [`img/${id}-${f}.webp`, ...(PHOTOS.includes(id) ? [`img/photo/${id}-${f}.webp`] : [])]));

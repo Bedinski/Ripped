@@ -1,9 +1,9 @@
 // Works with no signal: answer from the cache, refresh it in the background.
 importScripts('plan.js');
-const CACHE = 'ripped-2';
-const FILES = ['./', 'style.css', 'plan.js', 'art.js', 'app.js', 'manifest.webmanifest', 'font/archivo.woff2', 'img/icon-192.png',
+const CACHE = 'ripped-3';
+const FILES = ['./', 'style.css', 'plan.js', 'app.js', 'manifest.webmanifest', 'font/archivo.woff2', 'img/icon-192.png',
   ...ORDER.map(d => `img/hero-${d}.webp`),
-  ...Object.keys(EX).filter(id => !EX[id].art).flatMap(id => EX[id].hold ? [`img/${id}-a.webp`] : [`img/${id}-a.webp`, `img/${id}-b.webp`])];
+  ...PICTURES];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

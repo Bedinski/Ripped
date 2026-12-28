@@ -17,7 +17,10 @@ const last = day => bend(day) + 1;
 const exId = (day, i, now) => moves(day)[i - 1][now && now.swap[i] ? 1 : 0];
 const holdTime = s => (GET_SET + s.hold) * (s.side ? 2 : 1);
 const bendMins = day => Math.round(DAYS[day].stretch.reduce((t, id) => t + holdTime(STRETCH[id]), 0) / 60);
-const pic = (id, f, alt) => ART[id] ? ART[id][f === 'a' ? 0 : 1] : `<img src="img/${id}-${f}.webp" alt="${alt}">`;
+const real = id => PHOTOS.includes(id) && !store.muscles;
+const pic = (id, f, alt) => `<img src="img/${real(id) ? 'photo/' : ''}${id}-${f}.webp" alt="${alt}">`;
+const pics = id => `<span class="pics ${frames(id)[1] ? '' : 'one'}">${frames(id).map(f => pic(id, f, '')).join('')}</span>`;
+const kit = (id, text) => `<div class="kit"><p>${text}</p>${PHOTOS.includes(id) ? `<button class="text" data-do="look">${store.muscles ? 'Show photo' : 'Show muscles'}</button>` : ''}</div>`;
 const setsOf = (day, i, now) => i === 0 || i >= bend(day) ? 1 : EX[exId(day, i, now)].sets;
 const isDone = (n, i) => (n.done[i] || 0) >= setsOf(n.day, i, n);
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -26,10 +29,6 @@ const nextDay = () => store.log.length ? ORDER[(ORDER.indexOf(store.log.at(-1).d
 const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
 const BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg>';
 const MENU = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
-const RUNNER = `<svg viewBox="0 0 220 200" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="112" cy="29" r="15" fill="currentColor" stroke="none"/>
-  <g stroke-width="15"><path d="M104 58L92 104" stroke-width="22"/><path d="M106 60l18 24 24-8"/><path d="M99 60L74 72 62 96"/><path d="M95 106l30 16-7 38 14 1"/><path d="M90 108l-12 32-32 2-3-10"/></g>
-  <g stroke-width="7"><path d="M28 178h152" stroke-width="13"/><path d="M176 176l14-96M190 80l-26 3"/></g></svg>`;
 const LUNGS = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="var(--c)" opacity=".35"/><circle cx="50" cy="50" r="24" fill="var(--c)"/></svg>`;
 
 /* ---------- screens ---------- */
@@ -86,14 +85,14 @@ function list(day) {
     ${pics}<span><b>${name}</b><small>${n && isDone(n, i) ? 'Done' : sub}</small></span><span class="n">${num}<small>${unit}</small></span></button></li>`;
   return `<div class="list ${day}">
     <header><button class="icon" data-do="back" aria-label="Back">${BACK}</button><h1>${d.name}</h1></header>
-    <ol>${row(0, `<span class="pics one">${RUNNER}</span>`, 'Run', 'Treadmill or track', RUN_MILES, 'miles')}
+    <ol>${row(0, pics('run'), 'Run', 'Treadmill or track', RUN_MILES, 'miles')}
     ${moves(day).map((_, k) => {
       const i = k + 1, id = exId(day, i, n), e = EX[id], w = store.weights[id] || (store.you && e.part && firstWeight(e, store.you));
-      return (k === d.plan.length ? '<li class="sec">On the mat</li>' : '') + row(i, `<span class="pics">${['a', ...(e.hold ? [] : ['b'])].map(f => pic(id, f, '')).join('')}</span>`,
+      return (k === d.plan.length ? '<li class="sec">On the mat</li>' : '') + row(i, pics(id),
         e.name, w ? `${w} lb${e.each ? ' each' : ''}` : e.kit, `${e.sets} × ${e.hold || e.reps}`, (e.hold ? 'sec' : 'reps') + (e.side ? ' a side' : ''));
     }).join('')}
     <li class="sec">Stretches, about ${bendMins(day)} minutes</li>
-    ${d.stretch.map((id, k) => row(bend(day), `<span class="pics ${ART[id][1] ? '' : 'one'}">${ART[id].join('')}</span>`, STRETCH[id].name, STRETCH[id].part, STRETCH[id].hold, 'sec' + (STRETCH[id].side ? ' a side' : ''), k)).join('')}
+    ${d.stretch.map((id, k) => row(bend(day), pics(id), STRETCH[id].name, STRETCH[id].part, STRETCH[id].hold, 'sec' + (STRETCH[id].side ? ' a side' : ''), k)).join('')}
     ${row(last(day), `<span class="pics one">${LUNGS}</span>`, 'Breathe', 'Slow belly breaths', Math.round(BREATHS * (IN + OUT) / 60), 'min')}</ol>
     <div class="dock"><button class="big" data-do="start" data-day="${day}">${n ? 'Keep going' : busy ? 'End current and start this' : 'Start'}</button></div></div>`;
 }
@@ -115,7 +114,7 @@ function step() {
   const fig = (f, cap) => `<figure>${pic(id, f, `${e.name}, ${f === 'a' ? 'start' : 'finish'} position`)}<figcaption>${cap}</figcaption></figure>`;
   return `<div class="step ${n.day}">${bar(n)}
     <div class="pair ${e.hold ? 'one' : e.stack ? 'stack' : ''}">${e.hold ? fig('a', 'Hold and keep breathing') : fig('a', 'Breathe in') + fig('b', 'Breathe out')}</div>
-    <h1>${e.name}</h1><p class="kit">${e.kit}</p>
+    <h1>${e.name}</h1>${kit(id, e.kit)}
     <div class="goal"><div class="reps"><strong id="count">${e.hold || e.reps}</strong><span id="unit">${e.hold ? 'sec' : 'reps'}${e.side ? '<br>each side' : ''}</span></div>
       <div class="dots">${Array.from({ length: e.sets }, (_, k) => `<button class="${k < did ? 'did' : k === did ? 'now' : ''}" data-do="set" data-k="${k + 1}" aria-label="Set ${k + 1}${k < did ? ', done' : ''}">${k + 1}</button>`).join('')}</div></div>
     ${e.start ? `<div class="load"><button data-do="less" aria-label="Less weight">−</button>
@@ -141,17 +140,17 @@ function action() {
 const warmed = {};
 function warm(day) {
   if (warmed[day]) return;
-  warmed[day] = moves(day).flat().filter(id => !EX[id].art).flatMap(id => (EX[id].hold ? ['a'] : ['a', 'b']).map(f => Object.assign(new Image(), { src: `img/${id}-${f}.webp` })));
+  warmed[day] = [...moves(day).flat(), ...DAYS[day].stretch].flatMap(id => frames(id).map(f => Object.assign(new Image(), { src: `img/${real(id) ? 'photo/' : ''}${id}-${f}.webp` })));
 }
 
 function runStep(n) {
   const prev = store.log.findLast(l => l.run);
   const live = n.run0 && !n.run;
   return `<div class="step mid ${n.day}">${bar(n)}
-    <div class="pair one"><figure>${RUNNER}</figure></div>
+    <div class="pair one"><figure>${pic('run', 'a', 'Running on a treadmill')}</figure></div>
     <h1>Run ${RUN_MILES} miles</h1>
     <p class="clock" id="run">${mmss(n.run || 0)}</p>
-    <p class="kit">${prev ? `Last time ${mmss(prev.run)}` : 'An easy pace, where you could still talk'}</p>
+    ${kit('run', prev ? `Last time ${mmss(prev.run)}` : 'An easy pace, where you could still talk')}
     <p class="cue">In for 3 steps, out for 3 steps. Breathe low, into your belly.</p>
     <button class="text" data-do="ran">${live ? 'Finish without saving a time' : 'Already ran'}</button>
     <button class="big" data-do="${n.run ? 'next' : live ? 'runend' : 'runstart'}">${n.run ? 'Next' : live ? 'Finished' : 'Start run'}</button></div>`;
@@ -160,10 +159,10 @@ function runStep(n) {
 // Stretches run hands-free: get set, hold, switch sides, on to the next.
 // n.st = {k: which stretch, el: seconds banked, t0: running since (0 = paused)}
 function stretchStep(n) {
-  const all = DAYS[n.day].stretch, st = n.st || (n.st = { k: 0, el: 0, t0: 0 }), id = all[st.k], s = STRETCH[id], art = ART[id];
+  const all = DAYS[n.day].stretch, st = n.st || (n.st = { k: 0, el: 0, t0: 0 }), id = all[st.k], s = STRETCH[id], two = frames(id).length > 1;
   return `<div class="step ${n.day}">${bar(n)}
-    <div class="pair stretch ${art[1] ? '' : 'one'}" id="art">${art.map((a, i) => `<figure>${a}${art[1] ? `<figcaption>${i ? 'Breathe in' : 'Breathe out'}</figcaption>` : ''}</figure>`).join('')}</div>
-    <h1>${s.name}</h1><p class="kit">${s.part}, stretch ${st.k + 1} of ${all.length}</p>
+    <div class="pair stretch ${two ? '' : 'one'}" id="art">${frames(id).map((f, i) => `<figure>${pic(id, f, s.name)}${two ? `<figcaption>${i ? 'Breathe in' : 'Breathe out'}</figcaption>` : ''}</figure>`).join('')}</div>
+    <h1>${s.name}</h1>${kit(id, `${s.part}, stretch ${st.k + 1} of ${all.length}`)}
     <div class="goal"><div class="reps"><strong id="count">${s.hold}</strong><span id="unit">sec${s.side ? '<br>each side' : ''}</span></div></div>
     <p class="cue">${s.cue}</p>
     <div class="ends"><button class="text" data-do="prevst" ${st.k ? '' : 'disabled'}>Previous</button><button class="text" data-do="nextst">${st.k + 1 < all.length ? 'Next stretch' : 'Finish stretches'}</button></div>
@@ -323,6 +322,7 @@ const acts = {
   back: () => history.length > 1 ? history.back() : go({ name: 'home' }),
   home: () => go({ name: 'home' }),
   tip: () => { store.tip = false; save(); render(); },
+  look: () => { store.muscles = !store.muscles; save(); render(); },
   runstart: () => { store.now.run0 = Date.now(); touch(); render(); },
   runend: () => { const n = store.now; n.run = Math.round((Date.now() - n.run0) / 1000); n.done[0] = 1; touch(); advance(); },
   ran: () => { store.now.run0 = 0; store.now.done[0] = 1; touch(); advance(); },
