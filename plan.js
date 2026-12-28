@@ -4,11 +4,11 @@
 //   side   true = reps are per side           hold       seconds, instead of reps
 //   start  light first-time weight in lb      step       how much + and - change it
 //   part   first-time weight as a share of body size, used once the person fills in height and weight
-//   art    true = drawn in art.js instead of img/
+//   caps   words under the two pictures, when they are not Start and Finish
 //   stack  very wide drawing, stack the pair  each       weight is per dumbbell
 const EX = {
   'chest-press':    { name: 'Chest press', kit: 'Machine', sets: 3, reps: 10, start: 40, part: .25, cue: 'Handles level with mid-chest. Shoulder blades pulled back.' },
-  'db-bench':       { name: 'Dumbbell bench press', kit: 'Dumbbells and flat bench', sets: 3, reps: 10, start: 15, part: .09, each: true, cue: 'Elbows at about 45 degrees from your sides, not flared.' },
+  'db-bench':       { name: 'Dumbbell bench press', kit: 'Dumbbells and flat bench', sets: 3, reps: 10, start: 15, part: .09, each: true, cue: 'Lie flat. Elbows about 45 degrees from your sides.' },
   'pec-fly':        { name: 'Pec fly', kit: 'Machine', sets: 3, reps: 12, start: 30, part: .2, cue: 'Stop where you feel a mild stretch. Don’t let it pull you back.' },
   'cable-fly':      { name: 'Cable fly', kit: 'Cables and bench', sets: 3, reps: 12, start: 10, part: .06, each: true, cue: 'Slight bend in the elbows, like hugging a barrel.' },
   'incline-press':  { name: 'Incline chest press', kit: 'Machine', sets: 3, reps: 10, start: 30, part: .19, cue: 'Keep your back on the pad and your shoulders down.' },
@@ -37,13 +37,23 @@ const EX = {
   'front-raise':    { name: 'Front raise', kit: 'Cable, low handle', sets: 3, reps: 10, side: true, start: 5, part: .027, step: 2.5, cue: 'Lift to shoulder height, no higher.' },
   'bicycle':        { name: 'Bicycle crunch', kit: 'Mat', sets: 3, reps: 10, side: true, rest: 45, stack: true, cue: 'Slow. Bring elbow and opposite knee together.' },
   'decline-crunch': { name: 'Decline crunch', kit: 'Decline bench', sets: 3, reps: 12, rest: 45, cue: 'Curl up, then lower slowly.' },
+  'leg-press':      { name: 'Leg press', kit: 'Machine', sets: 3, reps: 12, start: 90, part: .5, step: 10, rest: 75, caps: ['Bend', 'Press'], cue: 'Keep your lower back on the pad. Don’t lock your knees.' },
+  'db-squat':       { name: 'Dumbbell squat', kit: 'Dumbbells', sets: 3, reps: 10, start: 15, part: .08, each: true, rest: 75, caps: ['Down', 'Up'], cue: 'Start standing. Sit back, chest up, heels on the floor.' },
+  'leg-curl':       { name: 'Leg curl', kit: 'Machine, lying down', sets: 2, reps: 12, start: 30, part: .17, cue: 'Pull your heels to your seat. Hips stay on the pad.' },
+  'deadlift':       { name: 'Deadlift', kit: 'Barbell', sets: 2, reps: 10, start: 45, rest: 75, caps: ['Down', 'Up'], cue: 'Start standing. Push your hips back, flat back, bar close to your legs. An empty bar is 45 lb.' },
+  'cable-curl':     { name: 'Biceps curl', kit: 'Cable, low bar', sets: 2, reps: 12, start: 20, part: .12, rest: 45, cue: 'Elbows stay at your sides. Lower slowly.' },
+  'db-curl':        { name: 'Dumbbell curl', kit: 'Dumbbells', sets: 2, reps: 12, start: 10, part: .055, each: true, rest: 45, cue: 'Elbows stay at your sides. No swinging.' },
+  'pushdown':       { name: 'Triceps pushdown', kit: 'Cable, high bar', sets: 2, reps: 12, start: 20, part: .13, rest: 45, cue: 'Elbows stay at your sides. Push until your arms are straight.' },
+  'kickback':       { name: 'Triceps kickback', kit: 'Dumbbell and flat bench', sets: 2, reps: 12, side: true, start: 5, part: .03, step: 2.5, rest: 45, cue: 'Upper arm level and still. Straighten your arm behind you.' },
+  'calf-raise':     { name: 'Calf raise', kit: 'Standing machine', sets: 2, reps: 15, start: 50, part: .3, step: 10, rest: 45, caps: ['Down', 'Up'], cue: 'Balls of your feet on the step. Rise tall, lower slowly.' },
+  'calf-press':     { name: 'Calf press', kit: 'Leg press machine', sets: 2, reps: 15, start: 70, part: .4, step: 10, rest: 45, caps: ['Stretch', 'Push'], cue: 'Only your ankles move. Legs almost straight, knees soft.' },
   'leg-extension':  { name: 'Leg extension', kit: 'Mat', sets: 2, reps: 10, side: true, rest: 30, stack: true, cue: 'Press your lower back into the mat. Reach one leg out long, then switch.' },
 };
 
 // Floor work after the machines, every day.
 const FLOOR = [['crunch', 'hip-raise'], ['leg-extension', 'leg-raise']];
 
-// Stretches: drawings are in art.js. hold = seconds per side.
+// Stretches. hold = seconds per side, two = has two pictures.
 const STRETCH = {
   'knee-chest':  { name: 'Knee to chest', part: 'Lower back', side: true, hold: 20, cue: 'Hug one knee in. Keep the other leg long.' },
   'childs-pose': { name: 'Child’s pose', part: 'Back', hold: 30, cue: 'Knees wide, hips back, arms long. Breathe into your back.' },
@@ -63,7 +73,7 @@ const GET_SET = 5;        // seconds to get into each stretch, and to switch sid
 
 // Each entry is [exercise, what to swap to when the machine is taken].
 const DAYS = {
-  chest: { name: 'Chest and core', plan: [
+  chest: { name: 'Chest and core', short: 'Chest', plan: [
     ['chest-press', 'db-bench'],
     ['pec-fly', 'cable-fly'],
     ['incline-press', 'db-incline'],
@@ -71,7 +81,7 @@ const DAYS = {
     ['cable-crunch', 'decline-crunch'],
     ['side-plank', 'bridge'],
   ], stretch: ['knee-chest', 'childs-pose', 'hamstring', 'neck-side', 'neck-down', 'quad', 'chest-door'] },
-  back: { name: 'Back and core', plan: [
+  back: { name: 'Back and core', short: 'Back', plan: [
     ['lat-pulldown', 'close-pulldown'],
     ['cable-row', 'db-row'],
     ['straight-arm', 'tbar-row'],
@@ -79,7 +89,7 @@ const DAYS = {
     ['back-extension', 'superman'],
     ['hip-raise', 'bridge'],
   ], stretch: ['twist', 'cat-cow', 'hip-flexor', 'neck-turn', 'neck-side', 'cross-body', 'calf'] },
-  shoulders: { name: 'Shoulders and core', plan: [
+  shoulders: { name: 'Shoulders and core', short: 'Shoulders', plan: [
     ['shoulder-press', 'db-press'],
     ['lateral-raise', 'front-raise'],
     ['rear-delt', 'db-rear-delt'],
@@ -87,8 +97,18 @@ const DAYS = {
     ['int-rotation', 'front-raise'],
     ['bicycle', 'decline-crunch'],
   ], stretch: ['knee-chest', 'childs-pose', 'hamstring', 'neck-down', 'neck-turn', 'cross-body', 'quad'] },
+  full: { name: 'Full body', short: 'Full body', plan: [
+    ['leg-press', 'db-squat'],
+    ['chest-press', 'db-bench'],
+    ['cable-row', 'lat-pulldown'],
+    ['leg-curl', 'deadlift'],
+    ['shoulder-press', 'db-press'],
+    ['cable-curl', 'db-curl'],
+    ['pushdown', 'kickback'],
+    ['calf-raise', 'calf-press'],
+  ], stretch: ['knee-chest', 'hamstring', 'hip-flexor', 'quad', 'calf', 'cross-body', 'chest-door'] },
 };
-const ORDER = ['chest', 'back', 'shoulders'];
+const ORDER = ['chest', 'back', 'shoulders', 'full'];
 const RUN_MILES = 2;
 const REST = 60;          // seconds between sets unless the exercise says otherwise
 const BREATHS = 12;       // finishing breaths
@@ -106,9 +126,6 @@ function firstWeight(e, you) {
   return Math.max(step, Math.floor(size * e.part * LEVELS[you.level][1] / step) * step);
 }
 
-// Every picture is a drawing in img/ with the working muscle in red. Ids listed here also have
-// a photo of a person doing it, in img/photo/, and get a button to switch between the two.
-const PHOTOS = [];
+// Every picture is a drawing in img/ with the working muscle in red.
 const frames = id => (EX[id] ? EX[id].hold : id === 'run' || !STRETCH[id].two) ? ['a'] : ['a', 'b'];
-const PICTURES = [...Object.keys(EX), ...Object.keys(STRETCH), 'run'].flatMap(id => frames(id).flatMap(f =>
-  [`img/${id}-${f}.webp`, ...(PHOTOS.includes(id) ? [`img/photo/${id}-${f}.webp`] : [])]));
+const PICTURES = [...Object.keys(EX), ...Object.keys(STRETCH), 'run'].flatMap(id => frames(id).map(f => `img/${id}-${f}.webp`));

@@ -1,7 +1,7 @@
 {
   "name": "Ripped",
   "short_name": "Ripped",
-  "description": "2 mile run, then a picture-first machine workout.",
+  "description": "2 mile run, then a picture-first workout: chest, back, shoulders or full body.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

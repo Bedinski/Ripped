@@ -4,8 +4,8 @@ const KEY = 'ripped';
 const STALE = 5 * 3600e3;   // an unfinished workout older than this is filed away
 
 /* ---------- saved data ---------- */
-// weights: {exerciseId: lb}, log: finished workouts, now: the workout in progress
-let store = { weights: {}, log: [], now: null, tip: true, you: null, asked: false };
+// weights: {exerciseId: lb}, log: finished workouts, now: the workout in progress, prev: the last one filed
+let store = { weights: {}, log: [], now: null, prev: null, tip: true, you: null, asked: false };
 try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 
@@ -17,10 +17,10 @@ const last = day => bend(day) + 1;
 const exId = (day, i, now) => moves(day)[i - 1][now && now.swap[i] ? 1 : 0];
 const holdTime = s => (GET_SET + s.hold) * (s.side ? 2 : 1);
 const bendMins = day => Math.round(DAYS[day].stretch.reduce((t, id) => t + holdTime(STRETCH[id]), 0) / 60);
-const real = id => PHOTOS.includes(id) && !store.muscles;
-const pic = (id, f, alt) => `<img src="img/${real(id) ? 'photo/' : ''}${id}-${f}.webp" alt="${alt}">`;
+const pic = (id, f, alt) => `<img src="img/${id}-${f}.webp" alt="${alt}">`;
 const pics = id => `<span class="pics ${frames(id)[1] ? '' : 'one'}">${frames(id).map(f => pic(id, f, '')).join('')}</span>`;
-const kit = (id, text) => `<div class="kit"><p>${text}</p>${PHOTOS.includes(id) ? `<button class="text" data-do="look">${store.muscles ? 'Show photo' : 'Show muscles'}</button>` : ''}</div>`;
+// The weight on screen: what was used last, or a light suggestion the first time.
+const weight = id => store.weights[id] ?? firstWeight(EX[id], store.you);
 const setsOf = (day, i, now) => i === 0 || i >= bend(day) ? 1 : EX[exId(day, i, now)].sets;
 const isDone = (n, i) => (n.done[i] || 0) >= setsOf(n.day, i, n);
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -29,10 +29,11 @@ const nextDay = () => store.log.length ? ORDER[(ORDER.indexOf(store.log.at(-1).d
 const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
 const BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg>';
 const MENU = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg>';
 const LUNGS = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="var(--c)" opacity=".35"/><circle cx="50" cy="50" r="24" fill="var(--c)"/></svg>`;
 
 /* ---------- screens ---------- */
-let view = { name: 'home' };
+let view = { name: 'home' }, slide = '';
 function go(v, push) {
   view = v;
   if (push) history.pushState(v, ''); else history.replaceState(v, '');
@@ -42,7 +43,10 @@ addEventListener('popstate', e => { view = e.state || { name: 'home' }; if (view
 
 function render() {
   const day = view.day || (store.now && store.now.day) || nextDay();
+  $app.className = slide; slide = '';
   $app.innerHTML = ({ home, list, step, end, you })[view.name](day);
+  const css = getComputedStyle($app.querySelector('.next') || $app.firstElementChild), plain = view.name === 'step' || view.name === 'you';
+  document.querySelector('meta[name=theme-color]').content = css.getPropertyValue(plain ? '--bg' : '--c').trim();
   if (view.name === 'you') guess();
   if (view.name === 'step') warm(day);
   awake(view.name === 'step');
@@ -51,29 +55,28 @@ function render() {
 
 function when(day) {
   const l = store.log.findLast(x => x.day === day);
-  if (!l) return 'Not done yet';
+  if (!l) return 'New';
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(l.at).setHours(0, 0, 0, 0)) / 864e5);
-  return days < 1 ? 'Done today' : days === 1 ? 'Done yesterday' : `Done ${days} days ago`;
+  return days < 1 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
 }
 
-function home() {
-  const n = store.now, day = n ? n.day : nextDay(), d = DAYS[day];
+// The chosen day fills the screen. The tiles under it work like tabs, always in the same order.
+function home(day) {
+  const d = DAYS[day], n = store.now, mine = n && n.day === day;
   const week = store.log.filter(l => Date.now() - l.at < 7 * 864e5).length;
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   return `<div class="home">
-    <section class="next ${day}">
-      <header><span>Ripped</span><span>${week ? `${week} in the last 7 days` : ''}</span></header>
+    <div class="first"><section class="next ${day}">
+      <header><span>${mine ? 'In progress' : week ? `${week} workout${week > 1 ? 's' : ''} in the last 7 days` : 'Ripped'}</span><button class="icon" data-do="you" aria-label="My size and fitness level">${PERSON}</button></header>
       <h1>${d.name}</h1>
-      <p>${RUN_MILES} mile run, ${d.plan.length} exercises, floor work and stretches</p>
+      <p>${RUN_MILES} mile run, ${d.plan.length} exercises, mat work, stretches</p>
       <div class="hero" style="background-image:url(img/hero-${day}.webp)"></div>
-      <button class="big" data-do="start" data-day="${day}">${n ? 'Keep going' : 'Start'}</button>
+      <button class="big" data-do="start" data-day="${day}">${mine ? 'Keep going' : n ? 'Start this instead' : 'Start'}</button>
       <button class="text" data-do="list" data-day="${day}">See the exercises</button>
     </section>
-    ${ORDER.filter(x => x !== day).map(x => `<button class="other ${x}" data-do="list" data-day="${x}">
-      <img src="img/hero-${x}.webp" alt=""><span><b>${DAYS[x].name}</b>${when(x)}</span></button>`).join('')}
+    <nav class="days" aria-label="Choose a workout">${ORDER.map(x => `<button class="${x}" data-do="pick" data-day="${x}" aria-pressed="${x === day}"><b>${DAYS[x].short}</b><small>${n && n.day === x ? 'In progress' : when(x)}</small></button>`).join('')}</nav></div>
     <div class="foot">
       ${store.tip && !installed ? `<p class="tip">Add this page to your home screen. It then opens full screen, works without signal, and keeps your weights safe. <button class="text" data-do="tip">Got it</button></p>` : ''}
-      <button class="text" data-do="you">${store.you ? 'Change my size and fitness level' : 'Set starting weights for my size'}</button>
       <p>Stop if a movement causes sharp shoulder pain. If the weakness or breathlessness is new or getting worse, see a doctor before you train.</p>
       <p>Drawings by <a href="https://github.com/everkinetic/data">Everkinetic</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, adapted.</p>
     </div></div>`;
@@ -87,14 +90,14 @@ function list(day) {
     <header><button class="icon" data-do="back" aria-label="Back">${BACK}</button><h1>${d.name}</h1></header>
     <ol>${row(0, pics('run'), 'Run', 'Treadmill or track', RUN_MILES, 'miles')}
     ${moves(day).map((_, k) => {
-      const i = k + 1, id = exId(day, i, n), e = EX[id], w = store.weights[id] || (store.you && e.part && firstWeight(e, store.you));
+      const i = k + 1, id = exId(day, i, n), e = EX[id], w = e.start && weight(id);
       return (k === d.plan.length ? '<li class="sec">On the mat</li>' : '') + row(i, pics(id),
         e.name, w ? `${w} lb${e.each ? ' each' : ''}` : e.kit, `${e.sets} × ${e.hold || e.reps}`, (e.hold ? 'sec' : 'reps') + (e.side ? ' a side' : ''));
     }).join('')}
     <li class="sec">Stretches, about ${bendMins(day)} minutes</li>
     ${d.stretch.map((id, k) => row(bend(day), pics(id), STRETCH[id].name, STRETCH[id].part, STRETCH[id].hold, 'sec' + (STRETCH[id].side ? ' a side' : ''), k)).join('')}
     ${row(last(day), `<span class="pics one">${LUNGS}</span>`, 'Breathe', 'Slow belly breaths', Math.round(BREATHS * (IN + OUT) / 60), 'min')}</ol>
-    <div class="dock"><button class="big" data-do="start" data-day="${day}">${n ? 'Keep going' : busy ? 'End current and start this' : 'Start'}</button></div></div>`;
+    <div class="dock"><button class="big" data-do="start" data-day="${day}">${n ? 'Keep going' : busy ? 'Start this instead' : 'Start'}</button>${n ? '<button class="text" data-do="finish">Finish workout</button>' : ''}</div></div>`;
 }
 
 function bar(n) {
@@ -109,16 +112,16 @@ function step() {
   if (n.i === 0) return runStep(n);
   if (n.i === last(n.day)) return breathStep(n);
   if (n.i === bend(n.day)) return stretchStep(n);
-  const id = exId(n.day, n.i, n), e = EX[id], did = n.done[n.i] || 0, w = store.weights[id];
+  const id = exId(n.day, n.i, n), e = EX[id], did = n.done[n.i] || 0, caps = e.caps || ['Start', 'Finish'];
   const alt = EX[moves(n.day)[n.i - 1][n.swap[n.i] ? 0 : 1]];
-  const fig = (f, cap) => `<figure>${pic(id, f, `${e.name}, ${f === 'a' ? 'start' : 'finish'} position`)}<figcaption>${cap}</figcaption></figure>`;
+  const fig = (f, cap) => `<figure>${pic(id, f, `${e.name}, ${f === 'a' ? 'first' : 'second'} position`)}<figcaption>${cap}</figcaption></figure>`;
   return `<div class="step ${n.day}">${bar(n)}
-    <div class="pair ${e.hold ? 'one' : e.stack ? 'stack' : ''}">${e.hold ? fig('a', 'Hold and keep breathing') : fig('a', 'Breathe in') + fig('b', 'Breathe out')}</div>
-    <h1>${e.name}</h1>${kit(id, e.kit)}
+    <div class="pair ${e.hold ? 'one' : e.stack ? 'stack' : ''}">${e.hold ? fig('a', 'Hold and keep breathing') : fig('a', `<b>${caps[0]}</b> Breathe in`) + fig('b', `<b>${caps[1]}</b> Breathe out`)}</div>
+    <h1>${e.name}</h1><p class="kit">${e.kit}</p>
     <div class="goal"><div class="reps"><strong id="count">${e.hold || e.reps}</strong><span id="unit">${e.hold ? 'sec' : 'reps'}${e.side ? '<br>each side' : ''}</span></div>
       <div class="dots">${Array.from({ length: e.sets }, (_, k) => `<button class="${k < did ? 'did' : k === did ? 'now' : ''}" data-do="set" data-k="${k + 1}" aria-label="Set ${k + 1}${k < did ? ', done' : ''}">${k + 1}</button>`).join('')}</div></div>
     ${e.start ? `<div class="load"><button data-do="less" aria-label="Less weight">−</button>
-      <label><input id="w-${id}" data-w="${id}" type="number" inputmode="decimal" min="0" step="any" value="${w ?? ''}" placeholder="${firstWeight(e, store.you)}" aria-label="Weight in pounds"> <span>lb${e.each ? ' each' : ''}${w ? '' : ' to start'}</span></label>
+      <label><input id="w-${id}" data-w="${id}" type="number" inputmode="decimal" min="0" step="any" value="${weight(id)}" aria-label="Weight in pounds"> <span>lb${e.each ? ' each' : ''}</span></label>
       <button data-do="more" aria-label="More weight">+</button></div>` : ''}
     <p class="cue">${e.cue}</p>
     <button class="text swap" data-do="swap">${n.swap[n.i] ? 'Back to' : e.kit === 'Mat' ? 'Or do' : 'Taken? Do'} ${alt.name.toLowerCase().replace('t-bar', 'T-bar')}</button>
@@ -140,7 +143,7 @@ function action() {
 const warmed = {};
 function warm(day) {
   if (warmed[day]) return;
-  warmed[day] = [...moves(day).flat(), ...DAYS[day].stretch].flatMap(id => frames(id).map(f => Object.assign(new Image(), { src: `img/${real(id) ? 'photo/' : ''}${id}-${f}.webp` })));
+  warmed[day] = [...moves(day).flat(), ...DAYS[day].stretch].flatMap(id => frames(id).map(f => Object.assign(new Image(), { src: `img/${id}-${f}.webp` })));
 }
 
 function runStep(n) {
@@ -150,9 +153,9 @@ function runStep(n) {
     <div class="pair one"><figure>${pic('run', 'a', 'Running on a treadmill')}</figure></div>
     <h1>Run ${RUN_MILES} miles</h1>
     <p class="clock" id="run">${mmss(n.run || 0)}</p>
-    ${kit('run', prev ? `Last time ${mmss(prev.run)}` : 'An easy pace, where you could still talk')}
+    <p class="kit">${prev ? `Last time ${mmss(prev.run)}` : 'An easy pace, where you could still talk'}</p>
     <p class="cue">In for 3 steps, out for 3 steps. Breathe low, into your belly.</p>
-    <button class="text" data-do="ran">${live ? 'Finish without saving a time' : 'Already ran'}</button>
+    <button class="text" data-do="ran">${live ? 'Stop, don’t save a time' : 'Skip the run'}</button>
     <button class="big" data-do="${n.run ? 'next' : live ? 'runend' : 'runstart'}">${n.run ? 'Next' : live ? 'Finished' : 'Start run'}</button></div>`;
 }
 
@@ -162,7 +165,7 @@ function stretchStep(n) {
   const all = DAYS[n.day].stretch, st = n.st || (n.st = { k: 0, el: 0, t0: 0 }), id = all[st.k], s = STRETCH[id], two = frames(id).length > 1;
   return `<div class="step ${n.day}">${bar(n)}
     <div class="pair stretch ${two ? '' : 'one'}" id="art">${frames(id).map((f, i) => `<figure>${pic(id, f, s.name)}${two ? `<figcaption>${i ? 'Breathe in' : 'Breathe out'}</figcaption>` : ''}</figure>`).join('')}</div>
-    <h1>${s.name}</h1>${kit(id, `${s.part}, stretch ${st.k + 1} of ${all.length}`)}
+    <h1>${s.name}</h1><p class="kit">${s.part}, stretch ${st.k + 1} of ${all.length}</p>
     <div class="goal"><div class="reps"><strong id="count">${s.hold}</strong><span id="unit">sec${s.side ? '<br>each side' : ''}</span></div></div>
     <p class="cue">${s.cue}</p>
     <div class="ends"><button class="text" data-do="prevst" ${st.k ? '' : 'disabled'}>Previous</button><button class="text" data-do="nextst">${st.k + 1 < all.length ? 'Next stretch' : 'Finish stretches'}</button></div>
@@ -228,7 +231,7 @@ function end() {
     <div><dt>Sets</dt><dd>${l.sets} of ${l.of}</dd></div>
     <div><dt>Next time</dt><dd>${DAYS[nextDay()].name}</dd></div></dl>
     <p>If every rep of an exercise felt easy, add one step of weight next time. If your shoulders are sore, leave it as it is.</p>
-    <button class="big" data-do="home">Done</button></div>`;
+    <div><button class="big" data-do="home">Done</button>${store.prev && store.prev.touched === l.at && l.sets < l.of ? '<button class="text" data-do="resume">Not finished? Go back</button>' : ''}</div></div>`;
 }
 
 /* ---------- workout ---------- */
@@ -238,7 +241,7 @@ const touch = () => { store.now.touched = Date.now(); save(); };
 function file() {      // move the workout in progress into the log
   const n = store.now; let sets = 0, of = 0;
   for (let i = 1; i < bend(n.day); i++) { const s = setsOf(n.day, i, n); of += s; sets += Math.min(s, n.done[i] || 0); }
-  if (sets || n.run) store.log.push({ day: n.day, at: n.touched, sets, of, run: n.run || 0 });
+  if (sets || n.run) { store.log.push({ day: n.day, at: n.touched, sets, of, run: n.run || 0 }); store.prev = n; }
   store.now = null; save();
   return sets || n.run;
 }
@@ -246,6 +249,7 @@ function file() {      // move the workout in progress into the log
 function show(i) {
   const n = store.now;
   if (n.st) Object.assign(n.st, { el: 0, t0: 0 });
+  if (view.name === 'step' && i !== n.i) slide = i > n.i ? 'fwd' : 'rev';
   Object.assign(n, { i, hold: null, breath: null, rested: false }); touch(); go({ name: 'step' });
 }
 
@@ -259,8 +263,9 @@ function advance() {   // next unfinished step, coming back for anything skipped
 }
 
 function setDone(count) {
-  const n = store.now, e = EX[exId(n.day, n.i, n)], up = count > (n.done[n.i] || 0);
+  const n = store.now, id = exId(n.day, n.i, n), e = EX[id], up = count > (n.done[n.i] || 0);
   n.done[n.i] = count; n.hold = null; n.rested = false;
+  if (up && e.start) store.weights[id] = weight(id);
   n.rest = up ? Date.now() + (e.rest || REST) * 1000 : 0; n.restLen = e.rest || REST;
   touch();
   if (up && count >= e.sets) {
@@ -271,15 +276,15 @@ function setDone(count) {
 }
 
 function weigh(dir) {
-  const n = store.now, id = exId(n.day, n.i, n), e = EX[id], w = store.weights[id];
-  store.weights[id] = w == null ? firstWeight(e, store.you) : Math.max(0, w + dir * (e.step || 5)) || undefined;
+  const n = store.now, id = exId(n.day, n.i, n);
+  store.weights[id] = Math.max(0, weight(id) + dir * (EX[id].step || 5));
   touch(); render();
 }
 
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 
 /* ---------- clock: everything counts from timestamps, so a locked phone keeps time ---------- */
-const HOLD_SWITCH = 5;
+const HOLD_SWITCH = 5;     // seconds to change sides in a hold
 function tick() {
   const n = store.now, now = Date.now();
   if (!n || view.name !== 'step') return;
@@ -321,8 +326,9 @@ const acts = {
   jump: d => { if (!store.now) begin(d.day); if (d.k) store.now.st = { k: +d.k, el: 0, t0: 0 }; show(+d.i); },
   back: () => history.length > 1 ? history.back() : go({ name: 'home' }),
   home: () => go({ name: 'home' }),
+  pick: d => { view = { name: 'home', day: d.day }; history.replaceState(view, ''); render(); },
+  resume: () => { store.log.pop(); store.now = store.prev; store.prev = null; Object.assign(store.now, { rest: 0, run0: 0 }); show(store.now.i); },
   tip: () => { store.tip = false; save(); render(); },
-  look: () => { store.muscles = !store.muscles; save(); render(); },
   runstart: () => { store.now.run0 = Date.now(); touch(); render(); },
   runend: () => { const n = store.now; n.run = Math.round((Date.now() - n.run0) / 1000); n.done[0] = 1; touch(); advance(); },
   ran: () => { store.now.run0 = 0; store.now.done[0] = 1; touch(); advance(); },
@@ -358,7 +364,7 @@ $app.addEventListener('click', e => { const b = e.target.closest('[data-do]'); i
 $app.addEventListener('change', e => {
   const id = e.target.dataset.w; if (!id) return;
   const v = parseFloat(e.target.value);
-  store.weights[id] = v > 0 ? v : undefined; save();
+  store.weights[id] = v >= 0 ? v : undefined; save(); if (!(v >= 0)) e.target.value = weight(id);
 });
 $app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.w) e.target.blur(); });
 
