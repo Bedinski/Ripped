@@ -5,17 +5,21 @@ const STALE = 5 * 3600e3;   // an unfinished workout older than this is filed aw
 
 /* ---------- saved data ---------- */
 // weights: {exerciseId: lb}, log: finished workouts, now: the workout in progress
-let store = { weights: {}, log: [], now: null, tip: true };
+let store = { weights: {}, log: [], now: null, tip: true, you: null, asked: false };
 try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 
 /* ---------- plan helpers ---------- */
-// A workout is a list of steps: 0 = run, 1..n = exercises, last = breathing.
-const last = day => DAYS[day].plan.length + 1;
-const exId = (day, i, now) => DAYS[day].plan[i - 1][now && now.swap[i] ? 1 : 0];
-const setsOf = (day, i, now) => i === 0 || i === last(day) ? 1 : EX[exId(day, i, now)].sets;
+// A workout is a list of steps: 0 = run, 1..n = machines then floor work, then stretches, then breathing.
+const moves = day => DAYS[day].plan.concat(FLOOR);
+const bend = day => moves(day).length + 1;
+const last = day => bend(day) + 1;
+const exId = (day, i, now) => moves(day)[i - 1][now && now.swap[i] ? 1 : 0];
+const holdTime = s => (GET_SET + s.hold) * (s.side ? 2 : 1);
+const bendMins = day => Math.round(DAYS[day].stretch.reduce((t, id) => t + holdTime(STRETCH[id]), 0) / 60);
+const pic = (id, f, alt) => ART[id] ? ART[id][f === 'a' ? 0 : 1] : `<img src="img/${id}-${f}.webp" alt="${alt}">`;
+const setsOf = (day, i, now) => i === 0 || i >= bend(day) ? 1 : EX[exId(day, i, now)].sets;
 const isDone = (n, i) => (n.done[i] || 0) >= setsOf(n.day, i, n);
-const target = e => e.hold ? `${e.hold} sec` : `${e.reps}`;
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const nextDay = () => store.log.length ? ORDER[(ORDER.indexOf(store.log.at(-1).day) + 1) % ORDER.length] : ORDER[0];
 
@@ -39,7 +43,8 @@ addEventListener('popstate', e => { view = e.state || { name: 'home' }; if (view
 
 function render() {
   const day = view.day || (store.now && store.now.day) || nextDay();
-  $app.innerHTML = ({ home, list, step, end })[view.name](day);
+  $app.innerHTML = ({ home, list, step, end, you })[view.name](day);
+  if (view.name === 'you') guess();
   if (view.name === 'step') warm(day);
   awake(view.name === 'step');
   tick();
@@ -60,7 +65,7 @@ function home() {
     <section class="next ${day}">
       <header><span>Ripped</span><span>${week ? `${week} in the last 7 days` : ''}</span></header>
       <h1>${d.name}</h1>
-      <p>${RUN_MILES} mile run, then ${d.plan.length} exercises</p>
+      <p>${RUN_MILES} mile run, ${d.plan.length} exercises, floor work and stretches</p>
       <div class="hero" style="background-image:url(img/hero-${day}.webp)"></div>
       <button class="big" data-do="start" data-day="${day}">${n ? 'Keep going' : 'Start'}</button>
       <button class="text" data-do="list" data-day="${day}">See the exercises</button>
@@ -69,6 +74,7 @@ function home() {
       <img src="img/hero-${x}.webp" alt=""><span><b>${DAYS[x].name}</b>${when(x)}</span></button>`).join('')}
     <div class="foot">
       ${store.tip && !installed ? `<p class="tip">Add this page to your home screen. It then opens full screen, works without signal, and keeps your weights safe. <button class="text" data-do="tip">Got it</button></p>` : ''}
+      <button class="text" data-do="you">${store.you ? 'Change my size and fitness level' : 'Set starting weights for my size'}</button>
       <p>Stop if a movement causes sharp shoulder pain. If the weakness or breathlessness is new or getting worse, see a doctor before you train.</p>
       <p>Drawings by <a href="https://github.com/everkinetic/data">Everkinetic</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, adapted.</p>
     </div></div>`;
@@ -76,16 +82,18 @@ function home() {
 
 function list(day) {
   const d = DAYS[day], n = store.now && store.now.day === day ? store.now : null, busy = store.now && !n;
-  const row = (i, pics, name, sub, num, unit) => `<li><button class="row ${n && isDone(n, i) ? 'did' : ''}" ${busy ? 'disabled' : ''} data-do="jump" data-day="${day}" data-i="${i}">
+  const row = (i, pics, name, sub, num, unit, k) => `<li><button class="row ${n && isDone(n, i) ? 'did' : ''}" ${busy ? 'disabled' : ''} data-do="jump" data-day="${day}" data-i="${i}" ${k == null ? '' : `data-k="${k}"`}>
     ${pics}<span><b>${name}</b><small>${n && isDone(n, i) ? 'Done' : sub}</small></span><span class="n">${num}<small>${unit}</small></span></button></li>`;
   return `<div class="list ${day}">
     <header><button class="icon" data-do="back" aria-label="Back">${BACK}</button><h1>${d.name}</h1></header>
     <ol>${row(0, `<span class="pics one">${RUNNER}</span>`, 'Run', 'Treadmill or track', RUN_MILES, 'miles')}
-    ${d.plan.map((_, k) => {
-      const i = k + 1, id = exId(day, i, n), e = EX[id], w = store.weights[id];
-      return row(i, `<span class="pics">${['a', ...(e.hold ? [] : ['b'])].map(f => `<img src="img/${id}-${f}.webp" alt="">`).join('')}</span>`,
-        e.name, w ? `${w} lb` : e.kit, `${e.sets} × ${e.hold || e.reps}`, (e.hold ? 'sec' : 'reps') + (e.side ? ' a side' : ''));
+    ${moves(day).map((_, k) => {
+      const i = k + 1, id = exId(day, i, n), e = EX[id], w = store.weights[id] || (store.you && e.part && firstWeight(e, store.you));
+      return (k === d.plan.length ? '<li class="sec">On the mat</li>' : '') + row(i, `<span class="pics">${['a', ...(e.hold ? [] : ['b'])].map(f => pic(id, f, '')).join('')}</span>`,
+        e.name, w ? `${w} lb${e.each ? ' each' : ''}` : e.kit, `${e.sets} × ${e.hold || e.reps}`, (e.hold ? 'sec' : 'reps') + (e.side ? ' a side' : ''));
     }).join('')}
+    <li class="sec">Stretches, about ${bendMins(day)} minutes</li>
+    ${d.stretch.map((id, k) => row(bend(day), `<span class="pics ${ART[id][1] ? '' : 'one'}">${ART[id].join('')}</span>`, STRETCH[id].name, STRETCH[id].part, STRETCH[id].hold, 'sec' + (STRETCH[id].side ? ' a side' : ''), k)).join('')}
     ${row(last(day), `<span class="pics one">${LUNGS}</span>`, 'Breathe', 'Slow belly breaths', Math.round(BREATHS * (IN + OUT) / 60), 'min')}</ol>
     <div class="dock"><button class="big" data-do="start" data-day="${day}">${n ? 'Keep going' : busy ? 'End current and start this' : 'Start'}</button></div></div>`;
 }
@@ -101,16 +109,17 @@ function step() {
   const n = store.now;
   if (n.i === 0) return runStep(n);
   if (n.i === last(n.day)) return breathStep(n);
+  if (n.i === bend(n.day)) return stretchStep(n);
   const id = exId(n.day, n.i, n), e = EX[id], did = n.done[n.i] || 0, w = store.weights[id];
-  const alt = EX[DAYS[n.day].plan[n.i - 1][n.swap[n.i] ? 0 : 1]];
-  const fig = (f, cap) => `<figure><img src="img/${id}-${f}.webp" alt="${e.name}, ${f === 'a' ? 'start' : 'finish'} position"><figcaption>${cap}</figcaption></figure>`;
+  const alt = EX[moves(n.day)[n.i - 1][n.swap[n.i] ? 0 : 1]];
+  const fig = (f, cap) => `<figure>${pic(id, f, `${e.name}, ${f === 'a' ? 'start' : 'finish'} position`)}<figcaption>${cap}</figcaption></figure>`;
   return `<div class="step ${n.day}">${bar(n)}
     <div class="pair ${e.hold ? 'one' : e.stack ? 'stack' : ''}">${e.hold ? fig('a', 'Hold and keep breathing') : fig('a', 'Breathe in') + fig('b', 'Breathe out')}</div>
     <h1>${e.name}</h1><p class="kit">${e.kit}</p>
     <div class="goal"><div class="reps"><strong id="count">${e.hold || e.reps}</strong><span id="unit">${e.hold ? 'sec' : 'reps'}${e.side ? '<br>each side' : ''}</span></div>
       <div class="dots">${Array.from({ length: e.sets }, (_, k) => `<button class="${k < did ? 'did' : k === did ? 'now' : ''}" data-do="set" data-k="${k + 1}" aria-label="Set ${k + 1}${k < did ? ', done' : ''}">${k + 1}</button>`).join('')}</div></div>
     ${e.start ? `<div class="load"><button data-do="less" aria-label="Less weight">−</button>
-      <label><input id="w-${id}" data-w="${id}" type="number" inputmode="decimal" min="0" step="any" value="${w ?? ''}" placeholder="${e.start}" aria-label="Weight in pounds"> <span>lb${e.each ? ' each' : ''}${w ? '' : ' to start'}</span></label>
+      <label><input id="w-${id}" data-w="${id}" type="number" inputmode="decimal" min="0" step="any" value="${w ?? ''}" placeholder="${firstWeight(e, store.you)}" aria-label="Weight in pounds"> <span>lb${e.each ? ' each' : ''}${w ? '' : ' to start'}</span></label>
       <button data-do="more" aria-label="More weight">+</button></div>` : ''}
     <p class="cue">${e.cue}</p>
     <button class="text swap" data-do="swap">${n.swap[n.i] ? 'Back to' : e.kit === 'Mat' ? 'Or do' : 'Taken? Do'} ${alt.name.toLowerCase().replace('t-bar', 'T-bar')}</button>
@@ -132,7 +141,7 @@ function action() {
 const warmed = {};
 function warm(day) {
   if (warmed[day]) return;
-  warmed[day] = DAYS[day].plan.flat().flatMap(id => (EX[id].hold ? ['a'] : ['a', 'b']).map(f => Object.assign(new Image(), { src: `img/${id}-${f}.webp` })));
+  warmed[day] = moves(day).flat().filter(id => !EX[id].art).flatMap(id => (EX[id].hold ? ['a'] : ['a', 'b']).map(f => Object.assign(new Image(), { src: `img/${id}-${f}.webp` })));
 }
 
 function runStep(n) {
@@ -146,6 +155,61 @@ function runStep(n) {
     <p class="cue">In for 3 steps, out for 3 steps. Breathe low, into your belly.</p>
     <button class="text" data-do="ran">${live ? 'Finish without saving a time' : 'Already ran'}</button>
     <button class="big" data-do="${n.run ? 'next' : live ? 'runend' : 'runstart'}">${n.run ? 'Next' : live ? 'Finished' : 'Start run'}</button></div>`;
+}
+
+// Stretches run hands-free: get set, hold, switch sides, on to the next.
+// n.st = {k: which stretch, el: seconds banked, t0: running since (0 = paused)}
+function stretchStep(n) {
+  const all = DAYS[n.day].stretch, st = n.st || (n.st = { k: 0, el: 0, t0: 0 }), id = all[st.k], s = STRETCH[id], art = ART[id];
+  return `<div class="step ${n.day}">${bar(n)}
+    <div class="pair stretch ${art[1] ? '' : 'one'}" id="art">${art.map((a, i) => `<figure>${a}${art[1] ? `<figcaption>${i ? 'Breathe in' : 'Breathe out'}</figcaption>` : ''}</figure>`).join('')}</div>
+    <h1>${s.name}</h1><p class="kit">${s.part}, stretch ${st.k + 1} of ${all.length}</p>
+    <div class="goal"><div class="reps"><strong id="count">${s.hold}</strong><span id="unit">sec${s.side ? '<br>each side' : ''}</span></div></div>
+    <p class="cue">${s.cue}</p>
+    <div class="ends"><button class="text" data-do="prevst" ${st.k ? '' : 'disabled'}>Previous</button><button class="text" data-do="nextst">${st.k + 1 < all.length ? 'Next stretch' : 'Finish stretches'}</button></div>
+    ${st.t0 ? '<button class="big rest" data-do="pausest"><i id="fill"></i><span id="clock"></span></button>'
+      : `<button class="big" data-do="playst">${st.el || st.k ? 'Keep going' : 'Start stretches'}</button>`}</div>`;
+}
+
+function stretchTo(k) {
+  const n = store.now;
+  if (k >= DAYS[n.day].stretch.length) { n.done[n.i] = 1; n.st = null; return show(last(n.day)); }
+  n.st = { k: Math.max(0, k), el: 0, t0: n.st.t0 ? Date.now() : 0 }; touch(); render();
+}
+
+function tickStretch(n, now, put, $) {
+  const st = n.st; if (!st || !st.t0) return;
+  const s = STRETCH[DAYS[n.day].stretch[st.k]], t = st.el + (now - st.t0) / 1000, one = GET_SET + s.hold, total = holdTime(s);
+  if (t >= total) { buzz(300); $say.textContent = 'Next stretch'; return stretchTo(st.k + 1); }
+  const second = t >= one, u = t % one, ready = u < GET_SET, phase = (second ? 2 : 0) + (ready ? 0 : 1);
+  if (st.phase !== phase) { if (st.phase != null) buzz(ready ? 200 : 80); st.phase = phase; }
+  $('art').classList.toggle('flip', second);
+  put('count', String(Math.ceil(ready ? s.hold : one - u)));
+  put('clock', ready ? `${second ? 'Switch sides' : 'Get set'} ${Math.ceil(GET_SET - u)}` : s.side ? `Hold, ${second ? 'second' : 'first'} side` : 'Hold and breathe');
+  $('fill').style.transform = `scaleX(${t / total})`;
+}
+
+// Height, weight and level, used only to suggest first weights. Stays on the phone.
+function you() {
+  const y = store.you || {}, ft = y.inches ? Math.floor(y.inches / 12) : '', inch = y.inches ? y.inches % 12 : '';
+  const num = (id, label, v, unit, ph) => `<label for="${id}"><input id="${id}" type="number" inputmode="numeric" min="0" value="${v}" placeholder="${ph}" aria-label="${label}">${unit}</label>`;
+  return `<form class="you chest" id="you"><header><h1>Set your starting weights</h1></header>
+    <fieldset><legend>Height</legend>${num('ft', 'Feet', ft, 'ft', '0')}${num('inch', 'Inches', inch, 'in', '0')}</fieldset>
+    <fieldset><legend>Weight</legend>${num('lb', 'Pounds', y.lb || '', 'lb', '0')}</fieldset>
+    <fieldset class="levels"><legend>Right now I am</legend>${Object.entries(LEVELS).map(([k, l]) => `<label><input type="radio" name="level" value="${k}" ${k === (y.level || 'out') ? 'checked' : ''}><span>${l[0]}</span></label>`).join('')}</fieldset>
+    <div id="guess" aria-live="polite"></div>
+    ${Object.values(store.weights).some(Boolean) ? '<label class="wipe"><input type="checkbox" id="wipe"> Replace the weights I’ve already saved</label>' : ''}
+    <button class="big" type="submit">Save</button><button class="text" type="button" data-do="skipyou">${store.you ? 'Cancel' : 'Skip, use light defaults'}</button></form>`;
+}
+function readYou() {
+  const v = id => parseFloat(document.getElementById(id).value) || 0, inches = v('ft') * 12 + v('inch'), lb = v('lb');
+  return inches >= 48 && inches <= 90 && lb >= 80 && lb <= 700 ? { inches, lb, level: document.querySelector('[name=level]:checked').value } : null;
+}
+function guess() {
+  const y = readYou();
+  document.getElementById('guess').innerHTML = y
+    ? `<dl>${['chest-press', 'lat-pulldown', 'cable-row', 'shoulder-press'].map(id => `<div><dt>${EX[id].name}</dt><dd>${firstWeight(EX[id], y)} lb</dd></div>`).join('')}</dl><p>These are estimates, kept light on purpose. After your first set you should feel you could do 4 or 5 more reps. If not, go lighter.</p>`
+    : '<p>Fill in your height and weight to see your numbers.</p>';
 }
 
 function breathStep(n) {
@@ -174,7 +238,7 @@ const touch = () => { store.now.touched = Date.now(); save(); };
 
 function file() {      // move the workout in progress into the log
   const n = store.now; let sets = 0, of = 0;
-  for (let i = 1; i < last(n.day); i++) { const s = setsOf(n.day, i, n); of += s; sets += Math.min(s, n.done[i] || 0); }
+  for (let i = 1; i < bend(n.day); i++) { const s = setsOf(n.day, i, n); of += s; sets += Math.min(s, n.done[i] || 0); }
   if (sets || n.run) store.log.push({ day: n.day, at: n.touched, sets, of, run: n.run || 0 });
   store.now = null; save();
   return sets || n.run;
@@ -182,14 +246,17 @@ function file() {      // move the workout in progress into the log
 
 function show(i) {
   const n = store.now;
+  if (n.st) Object.assign(n.st, { el: 0, t0: 0 });
   Object.assign(n, { i, hold: null, breath: null, rested: false }); touch(); go({ name: 'step' });
 }
 
 function advance() {   // next unfinished step, coming back for anything skipped
-  const n = store.now, end = last(n.day);
-  for (let k = n.i + 1; k < end; k++) if (!isDone(n, k)) return show(k);
-  for (let k = 1; k < end; k++) if (!isDone(n, k)) return show(k);
-  show(end);
+  const n = store.now, end = bend(n.day);
+  if (n.i < end) {
+    for (let k = n.i + 1; k < end; k++) if (!isDone(n, k)) return show(k);
+    for (let k = 1; k < end; k++) if (!isDone(n, k)) return show(k);
+  }
+  show(isDone(n, end) ? last(n.day) : end);
 }
 
 function setDone(count) {
@@ -199,14 +266,14 @@ function setDone(count) {
   touch();
   if (up && count >= e.sets) {
     advance();
-    if (n.i === last(n.day)) n.rest = 0;
+    if (n.i >= bend(n.day)) n.rest = 0;
     $say.textContent = 'Next exercise';
   } else render();
 }
 
 function weigh(dir) {
   const n = store.now, id = exId(n.day, n.i, n), e = EX[id], w = store.weights[id];
-  store.weights[id] = w == null ? e.start : Math.max(0, w + dir * (e.step || 5)) || undefined;
+  store.weights[id] = w == null ? firstWeight(e, store.you) : Math.max(0, w + dir * (e.step || 5)) || undefined;
   touch(); render();
 }
 
@@ -226,6 +293,7 @@ function tick() {
     put('word', p < IN ? 'In' : 'Out'); put('left', `${BREATHS - k} breath${BREATHS - k === 1 ? '' : 's'} left`);
     return;
   }
+  if (n.i === bend(n.day)) return tickStretch(n, now, put, $);
   if (n.rest && n.rest <= now) { n.rest = 0; n.rested = true; save(); buzz([200, 100, 200]); $say.textContent = 'Rest over'; action(); }
   if (!$('act').firstChild) action();
   if (n.hold) {
@@ -249,9 +317,9 @@ function finish() { go(file() ? { name: 'end' } : { name: 'home' }); }
 
 /* ---------- taps ---------- */
 const acts = {
-  start: d => { if (!store.now || store.now.day !== d.day) { if (store.now) file(); begin(d.day); } go({ name: 'step' }, view.name === 'home'); },
+  start: d => { if (!store.you && !store.asked) return go({ name: 'you', then: d.day }, view.name === 'home'); if (!store.now || store.now.day !== d.day) { if (store.now) file(); begin(d.day); } go({ name: 'step' }, view.name === 'home'); },
   list: d => go({ name: 'list', day: d.day }, true),
-  jump: d => { if (!store.now) begin(d.day); show(+d.i); },
+  jump: d => { if (!store.now) begin(d.day); if (d.k) store.now.st = { k: +d.k, el: 0, t0: 0 }; show(+d.i); },
   back: () => history.length > 1 ? history.back() : go({ name: 'home' }),
   home: () => go({ name: 'home' }),
   tip: () => { store.tip = false; save(); render(); },
@@ -266,9 +334,26 @@ const acts = {
   unrest: () => { store.now.rest = 0; save(); action(); },
   less: () => weigh(-1), more: () => weigh(1),
   swap: () => { const n = store.now; n.swap[n.i] = !n.swap[n.i]; n.hold = null; touch(); render(); },
+  playst: () => { store.now.st.t0 = Date.now(); touch(); render(); },
+  pausest: () => { const st = store.now.st; st.el += (Date.now() - st.t0) / 1000; st.t0 = 0; touch(); render(); },
+  prevst: () => stretchTo(store.now.st.k - 1), nextst: () => stretchTo(store.now.st.k + 1),
+  you: () => go({ name: 'you' }, true),
+  skipyou: () => leaveYou(),
   breathe: () => { store.now.breath = Date.now(); touch(); render(); },
   finish,
 };
+function leaveYou() {
+  store.asked = true; save();
+  if (view.then) { const day = view.then; view = { name: 'you' }; acts.start({ day }); } else acts.back();
+}
+$app.addEventListener('submit', e => {
+  e.preventDefault();
+  const y = readYou();
+  if (!y) { document.getElementById('guess').innerHTML = '<p class="bad">Check your height (4 ft or more) and weight (80 lb or more).</p>'; return; }
+  if (document.getElementById('wipe')?.checked) store.weights = {};
+  store.you = y; leaveYou();
+});
+$app.addEventListener('input', () => { if (view.name === 'you') guess(); });
 $app.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) acts[b.dataset.do](b.dataset); });
 $app.addEventListener('change', e => {
   const id = e.target.dataset.w; if (!id) return;
@@ -283,7 +368,7 @@ $app.addEventListener('touchstart', e => { const t = e.touches[0]; sx = e.touche
 $app.addEventListener('touchend', e => {
   if (view.name !== 'step' || sx == null) return;
   const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy, n = store.now;
-  if (Math.abs(dx) < 70 || Math.abs(dy) > 50 || n.hold || n.breath) return;
+  if (Math.abs(dx) < 70 || Math.abs(dy) > 50 || n.hold || n.breath || (n.st && n.st.t0)) return;
   const i = n.i + (dx < 0 ? 1 : -1);
   if (i >= 0 && i <= last(n.day)) show(i);
 });
@@ -304,4 +389,6 @@ if (store.now && Date.now() - store.now.touched > STALE) file();
 history.replaceState({ name: 'home' }, '');
 if (store.now) go({ name: 'step' }, true); else render();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller)   // new version: pick it up unless mid-workout
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (view.name === 'home') location.reload(); }, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

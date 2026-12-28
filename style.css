@@ -1,13 +1,13 @@
 @font-face { font-family: Archivo; src: url(font/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
 /* Day colours are bumper-plate colours. */
-:root { --bg: #fff; --ink: #111; --soft: #5b5b5b; --line: #dedede; --fill: #f1f1f1; --flip: none; color-scheme: light; }
+:root { --bg: #fff; --ink: #111; --soft: #5b5b5b; --line: #dedede; --fill: #f1f1f1; --far: #b5b5b5; --flip: none; color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #131313; --ink: #f5f5f5; --soft: #b0b0b0; --line: #383838; --fill: #232323; --flip: invert(1); color-scheme: dark; }
+  :root { --bg: #131313; --ink: #f5f5f5; --soft: #b0b0b0; --line: #383838; --fill: #232323; --far: #6a6a6a; --flip: invert(1); color-scheme: dark; }
 }
-.chest { --c: #d01f36; --on: #fff; }
-.back { --c: #0f55c4; --on: #fff; }
-.shoulders { --c: #ffc21a; --on: #111; }
+.chest { --hot: #f0384f; --c: #d01f36; --on: #fff; }
+.back { --hot: #4d92ff; --c: #0f55c4; --on: #fff; }
+.shoulders { --hot: #ffc21a; --c: #ffc21a; --on: #111; }
 
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
@@ -102,6 +102,40 @@ img { display: block; -webkit-user-drag: none; user-select: none; }
 .go { animation: go .5s 2; }
 @keyframes go { 50% { filter: brightness(1.35); transform: scale(1.02); } }
 
+/* Our own drawings */
+.pair svg, .pics svg { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.row .pics svg { flex: 1; width: 0; height: 100%; }
+.row .pics.one svg { width: 100%; }
+.sec { padding: 22px 20px 8px; font-size: 19px; font-weight: 800; }
+.stretch figure { transition: transform .4s; }
+.stretch.flip figure { transform: scaleX(-1); }
+.ends { display: flex; justify-content: space-between; }
+.ends .text { padding: 0; }
+.text:disabled { visibility: hidden; }
+
+/* Your size */
+.you { min-height: 100dvh; display: flex; flex-direction: column; gap: 16px; padding: calc(24px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom)); }
+.you h1 { font-size: 34px; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 10px; }
+legend { font-weight: 700; padding: 0 0 6px; }
+.you fieldset:not(.levels) label { flex: 1; display: flex; align-items: center; background: var(--fill); border-radius: 14px; padding-right: 16px; font-weight: 600; }
+.you input[type=number] { flex: 1; width: 0; height: 58px; padding: 0 8px 0 16px; border: 0; border-radius: 14px; background: none; color: inherit; font: 800 27px Archivo, system-ui, sans-serif; appearance: textfield; -moz-appearance: textfield; }
+.you input::placeholder { color: var(--soft); opacity: .5; }
+.levels { gap: 8px; }
+.levels label { flex: 1; }
+.levels input { position: absolute; opacity: 0; }
+.levels span { display: grid; place-items: center; text-align: center; height: 62px; padding: 0 6px; border-radius: 14px; background: var(--fill); font-weight: 700; line-height: 1.15; }
+.levels input:checked + span { background: var(--ink); color: var(--bg); }
+.levels input:focus-visible + span { outline: 3px solid var(--c); outline-offset: 2px; }
+#guess { flex: 1; font-size: 16px; }
+#guess dl { margin: 0 0 10px; }
+#guess dl div { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); }
+#guess dd { margin: 0; font-weight: 800; }
+.bad { font-weight: 700; color: #d01f36; }
+.wipe { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.wipe input { width: 24px; height: 24px; accent-color: var(--c); }
+.you .text { align-self: center; }
+
 /* Run and breathing */
 .clock { font-size: clamp(68px, 23vw, 120px); font-weight: 850; line-height: 1; font-stretch: 100%; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .mid { text-align: center; }
@@ -133,4 +167,4 @@ img { display: block; -webkit-user-drag: none; user-select: none; }
   .dots { gap: 3px; }
   .swap { font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { .go, .breath.live div { animation: none; } .big:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .stretch figure { transition: none; } .go, .breath.live div { animation: none; } .big:active { transform: none; } }
