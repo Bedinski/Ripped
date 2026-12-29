@@ -1,6 +1,6 @@
 // Works with no signal: answer from the cache, refresh it in the background.
 importScripts('plan.js');
-const CACHE = 'ripped-5';
+const CACHE = 'ripped-6';
 const FILES = ['./', 'style.css', 'plan.js', 'app.js', 'manifest.webmanifest', 'font/archivo.woff2', 'img/icon-192.png',
   ...PICTURES];
 
