@@ -11,7 +11,7 @@ Static phone web app, no build step. `plan.js` is the workout data, `app.js` the
 - Every exercise needs a drawing `img/<id>-a.webp` (start) and `img/<id>-b.webp` (finish), with the working muscle in red. Holds, the run and stretches without `two: true` only need `-a`. A missing file stops the offline cache from installing.
 - Drawings only. Realistic photos were tried and dropped.
 - One screen: the whole workout is a list and exercises open in place. Do not add separate exercise screens.
-- Every workout in `DAYS` mixes all muscle groups, with extra core, shoulders, chest and back.
+- The default is the full body rotation in `ORDER`, which mixes all muscle groups with extra core, shoulders, chest and back. The `FOCUS` workouts are optional extras for one area and do not move the rotation on.
 - It is a guide, not a tracker: show sets, reps, weight and rest as plain text. No timers, set buttons, steppers or bottom bar.
 - Look: neutral surfaces, few controls, red only for the working muscle, the editable weight and the one main button. No big colour blocks.
 - An open exercise must fit on a 375 x 548 viewport without scrolling.

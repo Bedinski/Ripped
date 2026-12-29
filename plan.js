@@ -67,8 +67,9 @@ const STRETCH = {
   'chest-door':  { name: 'Doorway chest stretch', part: 'Chest', side: true, hold: 20, cue: 'Forearm on a post or door frame, then turn gently away.' },
 };
 
-// Two workouts that take turns. Each one trains the whole body, with extra core, shoulders, chest and back.
-// Neighbours use different muscles. Each line is the exercise, then what to swap to when it is taken.
+// a and b take turns. Each one trains the whole body, with extra core, shoulders, chest and back, and
+// neighbours use different muscles. The focus workouts are short extras for one area.
+// Each line is the exercise, then what to swap to when it is taken.
 const DAYS = {
   a: { name: 'Full body A', plan: [
     ['leg-press', 'db-squat'],
@@ -93,8 +94,37 @@ const DAYS = {
     ['hip-raise', 'crunch'],
     ['bicycle', 'decline-crunch'],
   ], stretch: ['twist', 'cat-cow', 'hip-flexor', 'calf', 'neck-turn', 'neck-down', 'chest-door'] },
+  core: { name: 'Core focus', tab: 'Core', plan: [
+    ['cable-crunch', 'decline-crunch', 'crunch'],
+    ['back-extension', 'superman'],
+    ['leg-raise', 'leg-extension'],
+    ['side-plank', 'bridge'],
+    ['bicycle'],
+    ['hip-raise'],
+  ], stretch: ['childs-pose', 'cat-cow', 'twist'] },
+  chest: { name: 'Chest focus', tab: 'Chest', plan: [
+    ['chest-press', 'db-bench'],
+    ['incline-press', 'db-incline'],
+    ['pec-fly', 'cable-fly'],
+    ['pushdown', 'kickback'],
+  ], stretch: ['chest-door', 'cross-body', 'childs-pose'] },
+  shoulders: { name: 'Shoulder focus', tab: 'Shoulders', plan: [
+    ['shoulder-press', 'db-press'],
+    ['rear-delt', 'db-rear-delt'],
+    ['lateral-raise', 'front-raise'],
+    ['ext-rotation'],
+    ['int-rotation'],
+  ], stretch: ['cross-body', 'chest-door', 'neck-side'] },
+  back: { name: 'Back focus', tab: 'Back', plan: [
+    ['lat-pulldown', 'close-pulldown'],
+    ['cable-row', 'db-row', 'tbar-row'],
+    ['straight-arm'],
+    ['back-extension', 'superman'],
+    ['cable-curl', 'db-curl'],
+  ], stretch: ['knee-chest', 'childs-pose', 'cat-cow'] },
 };
 const ORDER = ['a', 'b'];
+const FOCUS = ['core', 'chest', 'shoulders', 'back'];
 const RUN_MILES = 2;
 const REST = 60;          // seconds between sets unless the exercise says otherwise
 const BREATHS = 12;       // finishing breaths

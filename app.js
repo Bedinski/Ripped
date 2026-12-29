@@ -11,12 +11,14 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } c
 
 /* ---------- plan helpers ---------- */
 let ui = { view: 'main', day: null, open: null };
-const nextDay = () => ORDER[(ORDER.indexOf(store.log.at(-1)?.day) + 1) % ORDER.length];
-const day = () => ui.day || nextDay();
+const nextDay = () => ORDER[(ORDER.indexOf(store.log.findLast(l => ORDER.includes(l.day))?.day) + 1) % ORDER.length];   // focus workouts don't move the rotation on
+const day = () => ui.day || nextDay(), full = () => ORDER.includes(day());
 const other = () => ORDER[(ORDER.indexOf(day()) + 1) % ORDER.length];
 const pick = slot => slot.includes(store.pref[slot[0]]) ? store.pref[slot[0]] : slot[0];
 const weight = id => store.weights[id] ?? firstWeight(EX[id], store.you);
 const fresh = () => { const l = store.log.at(-1); return l?.done && Date.now() - l.at < 4 * 3600e3 ? l : null; };   // just finished
+
+const mins = () => Math.round(DAYS[day()].plan.reduce((t, s) => { const e = EX[pick(s)]; return t + e.sets * (45 * (e.side ? 1.6 : 1) + (e.rest || REST)); }, 0) / 300) * 5;
 
 /* ---------- the workout: one list, exercises open in place ---------- */
 const img = (id, f, alt = '') => `<img src="img/${id}-${f}.webp" alt="${alt}">`;
@@ -26,13 +28,16 @@ const row = (key, pic, name, sub, end, body) => { const open = ui.open === key; 
 
 function main() {
   const d = DAYS[day()], l = fresh(), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  return `<header><h1>${d.name}</h1><p>End each set with 2 or 3 reps to spare.</p></header>
-    <ol class="list">${row('run', img('run', 'a'), 'Run', 'Easy pace', `${RUN_MILES} miles`, runBody)}${d.plan.map(exRow).join('')}</ol>
+  const again = l && (l.day === day() || ORDER.includes(l.day) && full());      // already finished: no second button
+  return `<nav class="tabs" aria-label="Workouts">${[null, ...FOCUS].map(k => `<button data-do="tab" data-day="${k || ''}" aria-pressed="${k ? k === day() : full()}">${k ? DAYS[k].tab : 'Full body'}</button>`).join('')}</nav>
+    ${l ? `<p class="logged">${DAYS[l.day].name} is logged. <button class="link" data-do="undo">Undo</button></p>` : ''}
+    <header><h1>${d.name}</h1><p>${full() ? 'End each set with' : `About ${mins()} min. Keep`} 2 or 3 reps to spare.</p></header>
+    <ol class="list">${full() ? row('run', img('run', 'a'), 'Run', 'Easy pace', `${RUN_MILES} miles`, runBody) : ''}${d.plan.map(exRow).join('')}</ol>
     <h2>Stretch</h2>
     <ol class="list">${d.stretch.map(stretchRow).join('')}</ol>
-    <p class="last">Finish with ${BREATHS} slow breaths: in through your nose for ${IN} seconds, out through your mouth for ${OUT}.</p>
-    ${l ? `<p class="logged">${DAYS[l.day]?.name || 'Workout'} is logged. <button class="link" data-do="undo">Undo</button></p>` : '<button class="main" data-do="done">Finish workout</button>'}
-    <footer><p><button class="link" data-do="other">See ${DAYS[other()].name}</button><button class="link" data-do="you">Starting weights for my size</button></p>
+    <p class="last">${full() ? `Finish with ${BREATHS} slow breaths: in through your nose for ${IN} seconds, out through your mouth for ${OUT}.` : 'Do this on its own, or right after a full body workout. Then take a day off lifting.'}</p>
+    ${again ? '' : '<button class="main" data-do="done">Finish workout</button>'}
+    <footer><p>${full() ? `<button class="link" data-do="other">See ${DAYS[other()].name}</button>` : ''}<button class="link" data-do="you">Starting weights for my size</button></p>
       ${installed ? '' : '<p>Add Ripped to your home screen to use it without signal.</p>'}
       <p>Stop if a movement causes sharp shoulder pain. If weakness or breathlessness is new or getting worse, see a doctor before you train.</p>
       <p>Drawings by <a href="https://github.com/everkinetic/data">Everkinetic</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, adapted.</p></footer>`;
@@ -48,7 +53,7 @@ function exBody(slot, id, e) {
     <dl class="stats">${stat(e.sets, 'sets')}${stat(e.hold || e.reps, `${e.hold ? 'seconds' : 'reps'}${e.side ? ' a side' : ''}`)}${e.start ? stat(`<input data-w="${id}" type="number" inputmode="decimal" min="0" step="any" value="${weight(id)}" aria-label="Weight in pounds, tap to change">`, e.each ? 'lb each hand' : 'lb') : ''}${stat(e.rest || REST, 'sec rest')}</dl>
     <p>${e.cue}</p>
     <p class="up">${up(id)}</p>
-    <button class="link" data-do="swap" data-slot="${slot[0]}" data-id="${alt}">Swap for ${EX[alt].name.toLowerCase().replace('t-bar', 'T-bar')}</button>`;
+    ${alt === id ? '' : `<button class="link" data-do="swap" data-slot="${slot[0]}" data-id="${alt}">Swap for ${EX[alt].name.toLowerCase().replace('t-bar', 'T-bar')}</button>`}`;
 }
 const up = id => { const e = EX[id]; return e.start ? `All sets easy? Go up to ${weight(id) + (e.step || 5)} lb next time.` : `All sets easy? Add ${e.hold ? '5 seconds' : '2 reps'} next time.`; };
 const runBody = () => `${figs('run', 'Running on a treadmill')}<p>In for 3 steps, out for 3 steps. Breathe low, into your belly.</p>`;
@@ -99,6 +104,7 @@ const acts = {
   done: () => { store.log.push({ day: day(), at: Date.now(), done: true }); save(); Object.assign(ui, { day: null, open: null }); show('main'); },
   undo: () => { store.log.pop(); save(); Object.assign(ui, { day: null, open: null }); show('main'); },
   other: () => { Object.assign(ui, { day: other(), open: null }); show('main'); },
+  tab: d => { Object.assign(ui, { day: d.day || null, open: null }); show('main'); },
   you: () => { history.pushState({ you: 1 }, ''); show('you'); },
   leave: () => history.back(),
 };

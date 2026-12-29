@@ -15,9 +15,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 button:active { opacity: .7; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 img { display: block; -webkit-user-drag: none; user-select: none; }
-#app { max-width: 520px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom)); }
+#app { max-width: 520px; margin: 0 auto; padding: calc(4px + env(safe-area-inset-top)) 12px calc(28px + env(safe-area-inset-bottom)); }
 
-header { padding: 6px 6px 16px; }
+.tabs { display: flex; justify-content: space-between; padding: 0 6px; border-bottom: 1px solid var(--faint); }
+.tabs button { min-height: 44px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: 15px; font-weight: 560; color: var(--soft); }
+.tabs [aria-pressed=true] { color: var(--ink); border-color: var(--ink); }
+header { padding: 20px 6px 16px; }
 header p { margin-top: 4px; color: var(--soft); }
 #app > h2 { margin: 26px 6px 10px; font-size: 20px; font-weight: 660; letter-spacing: -.015em; color: var(--ink); }
 .link { min-height: 44px; font-size: 15px; color: var(--soft); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
@@ -62,7 +65,7 @@ input::-webkit-inner-spin-button { display: none; }
 
 /* Under the list */
 .last { padding: 18px 6px; }
-.logged { padding: 0 6px; font-weight: 560; }
+.logged { padding: 12px 6px 0; margin-bottom: -12px; font-weight: 560; }
 .logged .link { margin-left: 6px; }
 footer { padding: 14px 6px 0; font-size: 13px; line-height: 1.45; color: var(--soft); }
 footer p { margin-top: 8px; }
@@ -96,5 +99,5 @@ legend { padding-bottom: 6px; }
 .wipe { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .wipe input { width: 22px; height: 22px; accent-color: var(--ink); }
 
-@media (max-width: 350px) { h1 { font-size: 24px; } .thumb { width: 50px; } .thumb img { width: 42px; } .row { gap: 10px; } .stats input { width: 62px; } }
+@media (max-width: 350px) { .tabs button { font-size: 14px; } h1 { font-size: 24px; } .thumb { width: 50px; } .thumb img { width: 42px; } .row { gap: 10px; } .stats input { width: 62px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
