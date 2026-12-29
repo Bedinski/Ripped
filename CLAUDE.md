@@ -10,5 +10,7 @@ Static phone web app, no build step. `plan.js` is the workout data, `app.js` the
 - Never put the user's height, weight or other personal details in the repo; the app keeps them in localStorage.
 - Every exercise needs a drawing `img/<id>-a.webp` (start) and `img/<id>-b.webp` (finish), with the working muscle in red. Holds, the run and stretches without `two: true` only need `-a`. A missing file stops the offline cache from installing.
 - Drawings only. Realistic photos were tried and dropped.
-- A new day in `ORDER` also needs `short` in `DAYS`, a colour class in `style.css` and `img/hero-<day>.webp`.
-- Each exercise screen must fit a 375 x 548 viewport without scrolling.
+- One screen: the whole workout is a list and exercises open in place. Do not add separate exercise screens.
+- Every workout in `DAYS` mixes all muscle groups, with extra core, shoulders, chest and back.
+- Look: neutral surfaces, compact controls, red only for the working muscle, progress and the next action. No big colour blocks.
+- An open exercise must fit above the bottom bar on a 375 x 548 viewport without scrolling.
